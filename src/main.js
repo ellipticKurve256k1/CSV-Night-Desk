@@ -21,6 +21,16 @@ app.innerHTML = `
     </section>
 
     <section class="panel table-panel">
+      <div class="column-picker">
+        <p class="field-label">Display columns</p>
+        <div class="column-tags-wrap">
+          <div id="columnTags" class="column-tags">
+            <span class="column-placeholder">Load a CSV file to choose columns.</span>
+          </div>
+          <button id="resetColumnsBtn" class="reset-columns hidden" type="button">Reset</button>
+        </div>
+      </div>
+
       <div class="meta">
         <span id="fileMeta" class="chip">File: -</span>
         <span id="rowMeta" class="chip">Rows: 0</span>
@@ -45,14 +55,24 @@ const dropZone = document.querySelector("#dropZone");
 const uploadBtn = document.querySelector("#uploadBtn");
 const fileInput = document.querySelector("#fileInput");
 const statusText = document.querySelector("#statusText");
+const columnTags = document.querySelector("#columnTags");
+const resetColumnsBtn = document.querySelector("#resetColumnsBtn");
 const fileMeta = document.querySelector("#fileMeta");
 const rowMeta = document.querySelector("#rowMeta");
 const colMeta = document.querySelector("#colMeta");
 const emptyState = document.querySelector("#emptyState");
+const emptyStateMessage = emptyState.querySelector("p");
 const tableWrap = document.querySelector("#tableWrap");
 const dataTable = document.querySelector("#dataTable");
 const tableHead = document.querySelector("#tableHead");
 const tableBody = document.querySelector("#tableBody");
+
+const state = {
+  fileName: "",
+  headers: [],
+  rows: [],
+  visibleColumnIndexes: []
+};
 
 uploadBtn.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", (event) => {
@@ -61,6 +81,7 @@ fileInput.addEventListener("change", (event) => {
     loadFile(file);
   }
 });
+resetColumnsBtn.addEventListener("click", restoreAllColumns);
 
 dropZone.addEventListener("dragenter", (event) => {
   event.preventDefault();
@@ -129,11 +150,17 @@ async function loadFile(file) {
       return normalizedRow;
     });
 
-    renderTable(headers, normalizedData);
+    state.fileName = file.name;
+    state.headers = headers;
+    state.rows = normalizedData;
+    state.visibleColumnIndexes = headers.map((_, index) => index);
+
+    renderColumnTags();
+    renderVisibleTable();
 
     fileMeta.textContent = `File: ${file.name}`;
     rowMeta.textContent = `Rows: ${normalizedData.length}`;
-    colMeta.textContent = `Columns: ${columnCount}`;
+    updateColumnMeta();
     statusText.textContent = `Loaded "${file.name}" successfully.`;
   } catch (error) {
     clearTable();
@@ -143,15 +170,38 @@ async function loadFile(file) {
   }
 }
 
-function renderTable(headers, dataRows) {
+function renderVisibleTable() {
+  const visibleIndexes = state.visibleColumnIndexes;
+
+  if (state.headers.length === 0) {
+    tableHead.textContent = "";
+    tableBody.textContent = "";
+    emptyStateMessage.textContent = "No data loaded yet.";
+    emptyState.classList.remove("hidden");
+    tableWrap.classList.add("hidden");
+    applyTableDensity(1);
+    return;
+  }
+
+  if (visibleIndexes.length === 0) {
+    tableHead.textContent = "";
+    tableBody.textContent = "";
+    emptyStateMessage.textContent = "No columns selected. Click Reset to show all columns.";
+    emptyState.classList.remove("hidden");
+    tableWrap.classList.add("hidden");
+    applyTableDensity(1);
+    return;
+  }
+
+  const visibleHeaders = visibleIndexes.map((index) => state.headers[index]);
+  const visibleRows = state.rows.map((row) => visibleIndexes.map((index) => row[index] ?? ""));
+
   tableHead.textContent = "";
   tableBody.textContent = "";
-  dataTable.style.setProperty("--col-count", String(headers.length));
-  dataTable.classList.toggle("dense", headers.length >= 12);
-  dataTable.classList.toggle("super-dense", headers.length >= 20);
+  applyTableDensity(visibleHeaders.length);
 
   const headRow = document.createElement("tr");
-  headers.forEach((header) => {
+  visibleHeaders.forEach((header) => {
     const th = document.createElement("th");
     th.textContent = header;
     headRow.appendChild(th);
@@ -159,7 +209,7 @@ function renderTable(headers, dataRows) {
   tableHead.appendChild(headRow);
 
   const bodyFragment = document.createDocumentFragment();
-  dataRows.forEach((row) => {
+  visibleRows.forEach((row) => {
     const tr = document.createElement("tr");
     row.forEach((cell) => {
       const td = document.createElement("td");
@@ -175,16 +225,105 @@ function renderTable(headers, dataRows) {
 }
 
 function clearTable() {
+  state.fileName = "";
+  state.headers = [];
+  state.rows = [];
+  state.visibleColumnIndexes = [];
+  renderColumnTags();
+  applyTableDensity(1);
   tableHead.textContent = "";
   tableBody.textContent = "";
-  dataTable.style.setProperty("--col-count", "1");
-  dataTable.classList.remove("dense");
-  dataTable.classList.remove("super-dense");
+  emptyStateMessage.textContent = "No data loaded yet.";
   fileMeta.textContent = "File: -";
   rowMeta.textContent = "Rows: 0";
   colMeta.textContent = "Columns: 0";
   emptyState.classList.remove("hidden");
   tableWrap.classList.add("hidden");
+}
+
+function applyTableDensity(columnCount) {
+  dataTable.style.setProperty("--col-count", String(columnCount));
+  dataTable.classList.toggle("dense", columnCount >= 12);
+  dataTable.classList.toggle("super-dense", columnCount >= 20);
+}
+
+function updateColumnMeta() {
+  if (state.headers.length === 0) {
+    colMeta.textContent = "Columns: 0";
+    return;
+  }
+
+  colMeta.textContent = `Columns: ${state.visibleColumnIndexes.length}/${state.headers.length}`;
+}
+
+function renderColumnTags() {
+  columnTags.textContent = "";
+  resetColumnsBtn.classList.add("hidden");
+
+  if (state.headers.length === 0) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "column-placeholder";
+    placeholder.textContent = "Load a CSV file to choose columns.";
+    columnTags.appendChild(placeholder);
+    return;
+  }
+
+  if (state.visibleColumnIndexes.length === 0) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "column-placeholder";
+    placeholder.textContent = "No columns selected.";
+    columnTags.appendChild(placeholder);
+    resetColumnsBtn.classList.remove("hidden");
+    return;
+  }
+
+  state.visibleColumnIndexes.forEach((columnIndex) => {
+    const tag = document.createElement("span");
+    tag.className = "column-tag";
+
+    const name = document.createElement("span");
+    name.className = "column-name";
+    name.textContent = state.headers[columnIndex];
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "column-remove";
+    removeBtn.setAttribute("aria-label", `Hide column ${state.headers[columnIndex]}`);
+    removeBtn.textContent = "x";
+    removeBtn.addEventListener("click", () => hideColumn(columnIndex));
+
+    tag.appendChild(name);
+    tag.appendChild(removeBtn);
+    columnTags.appendChild(tag);
+  });
+
+  if (state.visibleColumnIndexes.length < state.headers.length) {
+    resetColumnsBtn.classList.remove("hidden");
+  }
+}
+
+function hideColumn(columnIndex) {
+  if (!state.visibleColumnIndexes.includes(columnIndex)) {
+    return;
+  }
+
+  state.visibleColumnIndexes = state.visibleColumnIndexes.filter((index) => index !== columnIndex);
+  renderColumnTags();
+  renderVisibleTable();
+  updateColumnMeta();
+  statusText.textContent = `Showing ${state.visibleColumnIndexes.length} of ${state.headers.length} columns.`;
+}
+
+function restoreAllColumns() {
+  if (state.headers.length === 0) {
+    return;
+  }
+
+  state.visibleColumnIndexes = state.headers.map((_, index) => index);
+  renderColumnTags();
+  renderVisibleTable();
+  updateColumnMeta();
+  statusText.textContent = `Showing all ${state.headers.length} columns.`;
 }
 
 function detectDelimiter(text) {
@@ -265,3 +404,5 @@ function parseCSV(text, delimiter = ",") {
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+clearTable();
