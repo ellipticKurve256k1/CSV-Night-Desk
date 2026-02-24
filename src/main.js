@@ -31,10 +31,13 @@ app.innerHTML = `
         </div>
       </div>
 
-      <div class="meta">
-        <span id="fileMeta" class="chip">File: -</span>
-        <span id="rowMeta" class="chip">Rows: 0</span>
-        <span id="colMeta" class="chip">Columns: 0</span>
+      <div class="meta-row">
+        <div class="meta">
+          <span id="fileMeta" class="chip">File: -</span>
+          <span id="rowMeta" class="chip">Rows: 0</span>
+          <span id="colMeta" class="chip">Columns: 0</span>
+        </div>
+        <button id="exportBtn" class="export-btn" type="button" disabled>Export</button>
       </div>
 
       <div id="emptyState" class="empty-state">
@@ -97,6 +100,7 @@ const fileInput = document.querySelector("#fileInput");
 const statusText = document.querySelector("#statusText");
 const columnTags = document.querySelector("#columnTags");
 const resetColumnsBtn = document.querySelector("#resetColumnsBtn");
+const exportBtn = document.querySelector("#exportBtn");
 const fileMeta = document.querySelector("#fileMeta");
 const rowMeta = document.querySelector("#rowMeta");
 const colMeta = document.querySelector("#colMeta");
@@ -149,6 +153,7 @@ clearSortBtn.addEventListener("click", clearSort);
 filterModeSelect.addEventListener("change", updateFilterInputVisibility);
 applyFilterBtn.addEventListener("click", applyFilter);
 clearFilterBtn.addEventListener("click", clearFilter);
+exportBtn.addEventListener("click", exportCurrentViewAsCsv);
 
 dropZone.addEventListener("dragenter", (event) => {
   event.preventDefault();
@@ -282,6 +287,7 @@ function renderVisibleTable() {
     tableWrap.classList.add("hidden");
     applyTableDensity(1);
     updateRowMeta(0);
+    updateExportAvailability();
     return;
   }
 
@@ -293,6 +299,7 @@ function renderVisibleTable() {
     tableWrap.classList.add("hidden");
     applyTableDensity(1);
     updateRowMeta(processedRows.length);
+    updateExportAvailability();
     return;
   }
 
@@ -324,6 +331,7 @@ function renderVisibleTable() {
   });
   tableBody.appendChild(bodyFragment);
   updateRowMeta(processedRows.length);
+  updateExportAvailability();
 
   emptyState.classList.add("hidden");
   tableWrap.classList.remove("hidden");
@@ -350,6 +358,7 @@ function clearTable() {
   fileMeta.textContent = "File: -";
   updateRowMeta(0);
   colMeta.textContent = "Columns: 0";
+  updateExportAvailability();
   emptyState.classList.remove("hidden");
   tableWrap.classList.add("hidden");
 }
@@ -376,6 +385,10 @@ function updateRowMeta(filteredRowCount) {
   }
 
   rowMeta.textContent = `Rows: ${filteredRowCount}/${state.rows.length}`;
+}
+
+function updateExportAvailability() {
+  exportBtn.disabled = state.headers.length === 0 || state.visibleColumnIndexes.length === 0;
 }
 
 function getProcessedRows() {
@@ -762,6 +775,72 @@ function restoreAllColumns() {
   renderVisibleTable();
   updateColumnMeta();
   statusText.textContent = `Showing all ${state.headers.length} columns.`;
+}
+
+function exportCurrentViewAsCsv() {
+  if (state.headers.length === 0) {
+    statusText.textContent = "Load a CSV file before exporting.";
+    return;
+  }
+
+  if (state.visibleColumnIndexes.length === 0) {
+    statusText.textContent = "No columns selected to export.";
+    return;
+  }
+
+  const exportHeaders = state.visibleColumnIndexes.map((columnIndex) => state.headers[columnIndex]);
+  const exportRows = getProcessedRows().map((row) =>
+    state.visibleColumnIndexes.map((columnIndex) => row[columnIndex] ?? "")
+  );
+
+  const csvLines = [toCsvLine(exportHeaders), ...exportRows.map((row) => toCsvLine(row))];
+  const csvContent = `\uFEFF${csvLines.join("\r\n")}`;
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = buildExportFileName();
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  statusText.textContent = `Exported ${exportRows.length} rows and ${exportHeaders.length} columns.`;
+}
+
+function buildExportFileName() {
+  const fallback = "csv-export";
+  const baseName = state.fileName
+    ? state.fileName.replace(/\.[^/.]+$/, "").trim() || fallback
+    : fallback;
+  const timestamp = formatFileTimestamp(new Date());
+
+  return `${baseName}-view-${timestamp}.csv`;
+}
+
+function toCsvLine(cells) {
+  return cells.map((cell) => escapeCsvCell(cell)).join(",");
+}
+
+function escapeCsvCell(value) {
+  const text = String(value ?? "");
+  if (!/[",\n\r]/.test(text)) {
+    return text;
+  }
+
+  return `"${text.replace(/"/g, "\"\"")}"`;
+}
+
+function formatFileTimestamp(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+
+  return `${year}${month}${day}-${hours}${minutes}${seconds}`;
 }
 
 function detectDelimiter(text) {
