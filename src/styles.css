@@ -26,12 +26,13 @@ body {
     radial-gradient(circle at 88% 15%, rgba(233, 174, 87, 0.16), transparent 33%),
     linear-gradient(150deg, var(--bg-0), var(--bg-1) 68%);
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 .page {
-  width: min(1100px, 94vw);
-  margin: 0 auto;
-  padding: 3.2rem 0 2.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 3.2rem clamp(0.55rem, 1.7vw, 1.8rem) 2.6rem;
 }
 
 .hero {
@@ -160,16 +161,18 @@ h1 {
 }
 
 .table-wrap {
-  overflow: auto;
-  max-height: 64vh;
+  overflow-x: hidden;
+  overflow-y: visible;
   border: 1px solid rgba(154, 176, 209, 0.25);
   border-radius: 12px;
 }
 
 table {
+  --col-count: 1;
   width: 100%;
   border-collapse: collapse;
-  min-width: 560px;
+  table-layout: fixed;
+  min-width: 0;
 }
 
 thead th {
@@ -181,6 +184,11 @@ thead th {
   padding: 0.68rem 0.78rem;
   font-size: 0.9rem;
   border-bottom: 1px solid rgba(175, 194, 220, 0.3);
+  width: calc(100% / var(--col-count));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
 }
 
 tbody td {
@@ -188,6 +196,11 @@ tbody td {
   color: #d7e5ff;
   font-size: 0.9rem;
   border-bottom: 1px solid rgba(154, 176, 209, 0.16);
+  width: calc(100% / var(--col-count));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
 }
 
 tbody tr:nth-child(even) td {
@@ -196,6 +209,18 @@ tbody tr:nth-child(even) td {
 
 tbody tr:hover td {
   background: rgba(68, 200, 200, 0.08);
+}
+
+table.dense thead th,
+table.dense tbody td {
+  font-size: 0.78rem;
+  padding: 0.44rem 0.52rem;
+}
+
+table.super-dense thead th,
+table.super-dense tbody td {
+  font-size: 0.7rem;
+  padding: 0.34rem 0.42rem;
 }
 
 .empty-state {
@@ -213,6 +238,8 @@ tbody tr:hover td {
 @media (max-width: 700px) {
   .page {
     padding-top: 2.3rem;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
   }
 
   .upload-panel,

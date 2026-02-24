@@ -32,7 +32,7 @@ app.innerHTML = `
       </div>
 
       <div id="tableWrap" class="table-wrap hidden">
-        <table>
+        <table id="dataTable" style="--col-count: 1">
           <thead id="tableHead"></thead>
           <tbody id="tableBody"></tbody>
         </table>
@@ -50,6 +50,7 @@ const rowMeta = document.querySelector("#rowMeta");
 const colMeta = document.querySelector("#colMeta");
 const emptyState = document.querySelector("#emptyState");
 const tableWrap = document.querySelector("#tableWrap");
+const dataTable = document.querySelector("#dataTable");
 const tableHead = document.querySelector("#tableHead");
 const tableBody = document.querySelector("#tableBody");
 
@@ -145,6 +146,9 @@ async function loadFile(file) {
 function renderTable(headers, dataRows) {
   tableHead.textContent = "";
   tableBody.textContent = "";
+  dataTable.style.setProperty("--col-count", String(headers.length));
+  dataTable.classList.toggle("dense", headers.length >= 12);
+  dataTable.classList.toggle("super-dense", headers.length >= 20);
 
   const headRow = document.createElement("tr");
   headers.forEach((header) => {
@@ -173,6 +177,9 @@ function renderTable(headers, dataRows) {
 function clearTable() {
   tableHead.textContent = "";
   tableBody.textContent = "";
+  dataTable.style.setProperty("--col-count", "1");
+  dataTable.classList.remove("dense");
+  dataTable.classList.remove("super-dense");
   fileMeta.textContent = "File: -";
   rowMeta.textContent = "Rows: 0";
   colMeta.textContent = "Columns: 0";
