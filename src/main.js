@@ -130,7 +130,8 @@ const state = {
     columnIndex: null,
     direction: null
   },
-  activeModalColumnIndex: null
+  activeModalColumnIndex: null,
+  activeModalAnchor: null
 };
 
 uploadBtn.addEventListener("click", () => fileInput.click());
@@ -183,7 +184,11 @@ dropZone.addEventListener("keydown", (event) => {
 
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => event.preventDefault());
-window.addEventListener("resize", closeColumnModal);
+window.addEventListener("resize", () => {
+  if (!columnModal.classList.contains("hidden")) {
+    positionColumnModal();
+  }
+});
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeColumnModal();
@@ -248,6 +253,7 @@ async function loadFile(file) {
       direction: null
     };
     state.activeModalColumnIndex = null;
+    state.activeModalAnchor = null;
     closeColumnModal();
 
     renderColumnTags();
@@ -334,6 +340,7 @@ function clearTable() {
     direction: null
   };
   state.activeModalColumnIndex = null;
+  state.activeModalAnchor = null;
   closeColumnModal();
   renderColumnTags();
   applyTableDensity(1);
@@ -488,6 +495,7 @@ function createHeaderButton(label, columnIndex) {
 
 function openColumnModal(columnIndex, anchorElement) {
   state.activeModalColumnIndex = columnIndex;
+  state.activeModalAnchor = anchorElement;
   modalColumnName.textContent = state.headers[columnIndex];
 
   const existingFilter = state.columnFilters[columnIndex];
@@ -506,42 +514,42 @@ function openColumnModal(columnIndex, anchorElement) {
   updateFilterInputVisibility();
 
   columnModal.classList.remove("hidden");
-  positionColumnModal(anchorElement);
+  requestAnimationFrame(() => {
+    positionColumnModal(anchorElement);
+  });
 }
 
 function closeColumnModal() {
   columnModal.classList.add("hidden");
   state.activeModalColumnIndex = null;
+  state.activeModalAnchor = null;
 }
 
-function positionColumnModal(anchorElement) {
+function positionColumnModal(anchorElement = state.activeModalAnchor) {
   if (!anchorElement || columnModal.classList.contains("hidden")) {
+    return;
+  }
+  if (!(anchorElement instanceof Element) || !anchorElement.isConnected) {
+    closeColumnModal();
     return;
   }
 
   const anchorRect = anchorElement.getBoundingClientRect();
   const viewportPadding = 12;
-  const preferredTop = anchorRect.bottom + 8;
-
-  let left = anchorRect.left;
-  let top = preferredTop;
-
+  const gap = 8;
   const modalWidth = columnModal.offsetWidth;
   const modalHeight = columnModal.offsetHeight;
+  const maxLeft = window.innerWidth - modalWidth - viewportPadding;
+  const maxTop = window.innerHeight - modalHeight - viewportPadding;
 
-  if (left + modalWidth > window.innerWidth - viewportPadding) {
-    left = window.innerWidth - modalWidth - viewportPadding;
-  }
-  if (left < viewportPadding) {
-    left = viewportPadding;
-  }
+  let left = anchorRect.left + anchorRect.width / 2 - modalWidth / 2;
+  left = Math.min(Math.max(left, viewportPadding), maxLeft);
 
-  if (top + modalHeight > window.innerHeight - viewportPadding) {
-    top = anchorRect.top - modalHeight - 8;
-  }
-  if (top < viewportPadding) {
-    top = viewportPadding;
-  }
+  const spaceBelow = window.innerHeight - anchorRect.bottom - viewportPadding;
+  const spaceAbove = anchorRect.top - viewportPadding;
+  const shouldPlaceBelow = spaceBelow >= modalHeight + gap || spaceBelow >= spaceAbove;
+  let top = shouldPlaceBelow ? anchorRect.bottom + gap : anchorRect.top - modalHeight - gap;
+  top = Math.min(Math.max(top, viewportPadding), maxTop);
 
   columnModal.style.left = `${left}px`;
   columnModal.style.top = `${top}px`;
@@ -568,6 +576,11 @@ function updateFilterInputVisibility() {
   const mode = filterModeSelect.value;
   valueFilterGroup.classList.toggle("hidden", mode !== "value");
   numberFilterGroup.classList.toggle("hidden", mode !== "lte" && mode !== "gte");
+  if (!columnModal.classList.contains("hidden")) {
+    requestAnimationFrame(() => {
+      positionColumnModal();
+    });
+  }
 }
 
 function applySort(direction) {
