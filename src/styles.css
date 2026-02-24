@@ -435,6 +435,16 @@ table.super-dense tbody td {
   font-size: 0.84rem;
 }
 
+.modal-hint {
+  margin: 0 0 0.35rem;
+  color: #9db4d7;
+  font-size: 0.74rem;
+}
+
+.value-filter-select {
+  min-height: 150px;
+}
+
 .filter-input-group {
   margin-top: 0.45rem;
 }

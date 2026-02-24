@@ -73,7 +73,8 @@ app.innerHTML = `
           </select>
 
           <div id="valueFilterGroup" class="filter-input-group hidden">
-            <select id="valueFilterSelect" class="modal-input"></select>
+            <p class="modal-hint">Select one or more values (Cmd/Ctrl-click for multi-select).</p>
+            <select id="valueFilterSelect" class="modal-input value-filter-select" multiple size="8"></select>
           </div>
 
           <div id="numberFilterGroup" class="filter-input-group hidden">
@@ -398,7 +399,12 @@ function matchesFilter(cellValue, filter) {
   }
 
   if (filter.type === "value") {
-    return cellValue === filter.value;
+    const values = Array.isArray(filter.values)
+      ? filter.values
+      : filter.value === undefined
+        ? []
+        : [filter.value];
+    return values.includes(cellValue);
   }
 
   const numericCell = parseNumeric(cellValue);
@@ -493,7 +499,9 @@ function openColumnModal(columnIndex, anchorElement) {
 
   populateValueOptions(
     columnIndex,
-    existingFilter && existingFilter.type === "value" ? String(existingFilter.value) : ""
+    existingFilter && existingFilter.type === "value" && Array.isArray(existingFilter.values)
+      ? existingFilter.values.map((value) => String(value))
+      : []
   );
   updateFilterInputVisibility();
 
@@ -539,26 +547,21 @@ function positionColumnModal(anchorElement) {
   columnModal.style.top = `${top}px`;
 }
 
-function populateValueOptions(columnIndex, selectedValue) {
+function populateValueOptions(columnIndex, selectedValues = []) {
   const uniqueValues = [...new Set(state.rows.map((row) => row[columnIndex] ?? ""))].sort((left, right) =>
     String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" })
   );
+  const selectedSet = new Set(selectedValues.map((value) => String(value)));
 
   valueFilterSelect.textContent = "";
-
-  const defaultOption = document.createElement("option");
-  defaultOption.value = "";
-  defaultOption.textContent = "Choose a value";
-  valueFilterSelect.appendChild(defaultOption);
 
   uniqueValues.forEach((value) => {
     const option = document.createElement("option");
     option.value = String(value);
     option.textContent = String(value) === "" ? "(empty)" : String(value);
+    option.selected = selectedSet.has(option.value);
     valueFilterSelect.appendChild(option);
   });
-
-  valueFilterSelect.value = selectedValue;
 }
 
 function updateFilterInputVisibility() {
@@ -609,13 +612,14 @@ function applyFilter() {
   if (mode === "none") {
     delete state.columnFilters[columnIndex];
   } else if (mode === "value") {
-    if (valueFilterSelect.value === "") {
-      statusText.textContent = "Choose a value before applying value filter.";
+    const selectedValues = [...valueFilterSelect.selectedOptions].map((option) => option.value);
+    if (selectedValues.length === 0) {
+      statusText.textContent = "Choose at least one value before applying value filter.";
       return;
     }
     state.columnFilters[columnIndex] = {
       type: "value",
-      value: valueFilterSelect.value
+      values: selectedValues
     };
   } else {
     const numericValue = Number.parseFloat(numberFilterInput.value);
