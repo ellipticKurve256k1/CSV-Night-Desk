@@ -446,12 +446,33 @@ function compareValues(leftValue, rightValue) {
 }
 
 function parseNumeric(value) {
-  const normalized = String(value).trim().replace(/,/g, "");
-  if (normalized === "") {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : Number.NaN;
+  }
+
+  const raw = String(value).trim();
+  if (raw === "") {
     return Number.NaN;
   }
 
-  return Number.parseFloat(normalized);
+  const normalizedMinus = raw.replace(/\u2212/g, "-");
+  const isParenthesisNegative =
+    normalizedMinus.startsWith("(") && normalizedMinus.endsWith(")") && normalizedMinus.length > 2;
+  const unsigned = isParenthesisNegative ? normalizedMinus.slice(1, -1).trim() : normalizedMinus;
+
+  const stripped = unsigned.replace(/[%$€£¥₩₹\s]/g, "");
+  const match = stripped.match(/[-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?/);
+  if (!match) {
+    return Number.NaN;
+  }
+
+  const numericToken = match[0].replace(/,/g, "");
+  const parsed = Number.parseFloat(numericToken);
+  if (Number.isNaN(parsed)) {
+    return Number.NaN;
+  }
+
+  return isParenthesisNegative ? -Math.abs(parsed) : parsed;
 }
 
 function createHeaderButton(label, columnIndex) {
