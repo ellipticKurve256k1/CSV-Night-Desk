@@ -186,7 +186,7 @@ function renderVisibleTable() {
   if (visibleIndexes.length === 0) {
     tableHead.textContent = "";
     tableBody.textContent = "";
-    emptyStateMessage.textContent = "No columns selected. Click Reset to show all columns.";
+    emptyStateMessage.textContent = "No columns selected. Click a red column tag to show it again.";
     emptyState.classList.remove("hidden");
     tableWrap.classList.add("hidden");
     applyTableDensity(1);
@@ -268,29 +268,22 @@ function renderColumnTags() {
     return;
   }
 
-  if (state.visibleColumnIndexes.length === 0) {
-    const placeholder = document.createElement("span");
-    placeholder.className = "column-placeholder";
-    placeholder.textContent = "No columns selected.";
-    columnTags.appendChild(placeholder);
-    resetColumnsBtn.classList.remove("hidden");
-    return;
-  }
-
-  state.visibleColumnIndexes.forEach((columnIndex) => {
+  const visibleIndexSet = new Set(state.visibleColumnIndexes);
+  state.headers.forEach((header, columnIndex) => {
+    const isVisible = visibleIndexSet.has(columnIndex);
     const tag = document.createElement("span");
-    tag.className = "column-tag";
+    tag.className = isVisible ? "column-tag" : "column-tag is-hidden";
 
     const name = document.createElement("span");
     name.className = "column-name";
-    name.textContent = state.headers[columnIndex];
+    name.textContent = header;
 
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = "column-remove";
-    removeBtn.setAttribute("aria-label", `Hide column ${state.headers[columnIndex]}`);
+    removeBtn.setAttribute("aria-label", `${isVisible ? "Hide" : "Show"} column ${header}`);
     removeBtn.textContent = "x";
-    removeBtn.addEventListener("click", () => hideColumn(columnIndex));
+    removeBtn.addEventListener("click", () => toggleColumn(columnIndex));
 
     tag.appendChild(name);
     tag.appendChild(removeBtn);
@@ -302,15 +295,22 @@ function renderColumnTags() {
   }
 }
 
-function hideColumn(columnIndex) {
-  if (!state.visibleColumnIndexes.includes(columnIndex)) {
-    return;
+function toggleColumn(columnIndex) {
+  const isVisible = state.visibleColumnIndexes.includes(columnIndex);
+  if (isVisible) {
+    state.visibleColumnIndexes = state.visibleColumnIndexes.filter((index) => index !== columnIndex);
+  } else {
+    state.visibleColumnIndexes = [...state.visibleColumnIndexes, columnIndex].sort((a, b) => a - b);
   }
 
-  state.visibleColumnIndexes = state.visibleColumnIndexes.filter((index) => index !== columnIndex);
   renderColumnTags();
   renderVisibleTable();
   updateColumnMeta();
+  if (state.visibleColumnIndexes.length === 0) {
+    statusText.textContent = "No columns visible. Click any red column tag to restore it.";
+    return;
+  }
+
   statusText.textContent = `Showing ${state.visibleColumnIndexes.length} of ${state.headers.length} columns.`;
 }
 
