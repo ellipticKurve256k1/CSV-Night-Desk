@@ -134,8 +134,7 @@ const state = {
     columnIndex: null,
     direction: null
   },
-  activeModalColumnIndex: null,
-  activeModalAnchor: null
+  activeModalColumnIndex: null
 };
 
 uploadBtn.addEventListener("click", () => fileInput.click());
@@ -258,7 +257,6 @@ async function loadFile(file) {
       direction: null
     };
     state.activeModalColumnIndex = null;
-    state.activeModalAnchor = null;
     closeColumnModal();
 
     renderColumnTags();
@@ -348,7 +346,6 @@ function clearTable() {
     direction: null
   };
   state.activeModalColumnIndex = null;
-  state.activeModalAnchor = null;
   closeColumnModal();
   renderColumnTags();
   applyTableDensity(1);
@@ -521,15 +518,14 @@ function createHeaderButton(label, columnIndex) {
 
   button.addEventListener("click", (event) => {
     event.stopPropagation();
-    openColumnModal(columnIndex, button);
+    openColumnModal(columnIndex);
   });
 
   return button;
 }
 
-function openColumnModal(columnIndex, anchorElement) {
+function openColumnModal(columnIndex) {
   state.activeModalColumnIndex = columnIndex;
-  state.activeModalAnchor = anchorElement;
   modalColumnName.textContent = state.headers[columnIndex];
 
   const existingFilter = state.columnFilters[columnIndex];
@@ -549,41 +545,26 @@ function openColumnModal(columnIndex, anchorElement) {
 
   columnModal.classList.remove("hidden");
   requestAnimationFrame(() => {
-    positionColumnModal(anchorElement);
+    positionColumnModal();
   });
 }
 
 function closeColumnModal() {
   columnModal.classList.add("hidden");
   state.activeModalColumnIndex = null;
-  state.activeModalAnchor = null;
 }
 
-function positionColumnModal(anchorElement = state.activeModalAnchor) {
-  if (!anchorElement || columnModal.classList.contains("hidden")) {
+function positionColumnModal() {
+  if (columnModal.classList.contains("hidden")) {
     return;
   }
-  if (!(anchorElement instanceof Element) || !anchorElement.isConnected) {
-    closeColumnModal();
-    return;
-  }
-
-  const anchorRect = anchorElement.getBoundingClientRect();
   const viewportPadding = 12;
-  const gap = 8;
+  const topOffset = 16;
   const modalWidth = columnModal.offsetWidth;
-  const modalHeight = columnModal.offsetHeight;
+  const centeredLeft = (window.innerWidth - modalWidth) / 2;
   const maxLeft = window.innerWidth - modalWidth - viewportPadding;
-  const maxTop = window.innerHeight - modalHeight - viewportPadding;
-
-  let left = anchorRect.left + anchorRect.width / 2 - modalWidth / 2;
-  left = Math.min(Math.max(left, viewportPadding), maxLeft);
-
-  const spaceBelow = window.innerHeight - anchorRect.bottom - viewportPadding;
-  const spaceAbove = anchorRect.top - viewportPadding;
-  const shouldPlaceBelow = spaceBelow >= modalHeight + gap || spaceBelow >= spaceAbove;
-  let top = shouldPlaceBelow ? anchorRect.bottom + gap : anchorRect.top - modalHeight - gap;
-  top = Math.min(Math.max(top, viewportPadding), maxTop);
+  const left = Math.min(Math.max(centeredLeft, viewportPadding), Math.max(viewportPadding, maxLeft));
+  const top = viewportPadding + topOffset;
 
   columnModal.style.left = `${left}px`;
   columnModal.style.top = `${top}px`;
