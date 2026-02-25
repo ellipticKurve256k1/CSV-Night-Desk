@@ -4,6 +4,10 @@ const app = document.querySelector("#app");
 
 app.innerHTML = `
   <div class="page">
+    <div class="top-actions hidden" id="topActions">
+      <button id="uploadAnotherBtn" class="upload-another-btn" type="button">Upload another file</button>
+    </div>
+
     <header class="hero">
       <p class="eyebrow">DATA WORKSPACE</p>
       <h1>CSV Night Desk</h1>
@@ -21,23 +25,25 @@ app.innerHTML = `
     </section>
 
     <section class="panel table-panel">
-      <div class="column-picker">
-        <p class="field-label">Display columns</p>
-        <div class="column-tags-wrap">
-          <div id="columnTags" class="column-tags">
-            <span class="column-placeholder">Load a CSV file to choose columns.</span>
+      <div class="table-controls">
+        <div class="column-picker">
+          <p class="field-label">Display columns</p>
+          <div class="column-tags-wrap">
+            <div id="columnTags" class="column-tags">
+              <span class="column-placeholder">Load a CSV file to choose columns.</span>
+            </div>
+            <button id="resetColumnsBtn" class="reset-columns hidden" type="button">Reset</button>
           </div>
-          <button id="resetColumnsBtn" class="reset-columns hidden" type="button">Reset</button>
         </div>
-      </div>
 
-      <div class="meta-row">
-        <div class="meta">
-          <span id="fileMeta" class="chip">File: -</span>
-          <span id="rowMeta" class="chip">Rows: 0</span>
-          <span id="colMeta" class="chip">Columns: 0</span>
+        <div class="meta-row">
+          <div class="meta">
+            <span id="fileMeta" class="chip">File: -</span>
+            <span id="rowMeta" class="chip">Rows: 0</span>
+            <span id="colMeta" class="chip">Columns: 0</span>
+          </div>
+          <button id="exportBtn" class="export-btn" type="button" disabled>Export</button>
         </div>
-        <button id="exportBtn" class="export-btn" type="button" disabled>Export</button>
       </div>
 
       <div id="emptyState" class="empty-state">
@@ -94,6 +100,9 @@ app.innerHTML = `
   </div>
 `;
 
+const page = document.querySelector(".page");
+const topActions = document.querySelector("#topActions");
+const uploadAnotherBtn = document.querySelector("#uploadAnotherBtn");
 const dropZone = document.querySelector("#dropZone");
 const uploadBtn = document.querySelector("#uploadBtn");
 const fileInput = document.querySelector("#fileInput");
@@ -138,6 +147,7 @@ const state = {
 };
 
 uploadBtn.addEventListener("click", () => fileInput.click());
+uploadAnotherBtn.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", (event) => {
   const [file] = event.target.files ?? [];
   if (file) {
@@ -259,6 +269,7 @@ async function loadFile(file) {
     state.activeModalColumnIndex = null;
     closeColumnModal();
 
+    setLoadedLayout(true);
     renderColumnTags();
     renderVisibleTable();
 
@@ -347,6 +358,7 @@ function clearTable() {
   };
   state.activeModalColumnIndex = null;
   closeColumnModal();
+  setLoadedLayout(false);
   renderColumnTags();
   applyTableDensity(1);
   tableHead.textContent = "";
@@ -358,6 +370,11 @@ function clearTable() {
   updateExportAvailability();
   emptyState.classList.remove("hidden");
   tableWrap.classList.add("hidden");
+}
+
+function setLoadedLayout(isLoaded) {
+  page.classList.toggle("is-data-loaded", isLoaded);
+  topActions.classList.toggle("hidden", !isLoaded);
 }
 
 function applyTableDensity(columnCount) {

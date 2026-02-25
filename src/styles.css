@@ -35,6 +35,28 @@ body {
   padding: 3.2rem clamp(0.55rem, 1.7vw, 1.8rem) 2.6rem;
 }
 
+.top-actions {
+  position: fixed;
+  top: 0.85rem;
+  right: clamp(0.55rem, 1.7vw, 1.8rem);
+  z-index: 60;
+}
+
+.upload-another-btn {
+  border: 1px solid rgba(68, 200, 200, 0.45);
+  background: rgba(68, 200, 200, 0.16);
+  color: #d7ffff;
+  border-radius: 999px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.upload-another-btn:hover {
+  background: rgba(68, 200, 200, 0.26);
+}
+
 .hero {
   margin-bottom: 1.3rem;
   animation: rise-in 420ms ease-out both;
@@ -143,6 +165,16 @@ h1 {
   animation: rise-in 640ms ease-out both;
 }
 
+.table-controls {
+  position: relative;
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid rgba(166, 189, 222, 0.16);
+  border-radius: 12px;
+  padding: 0.65rem;
+  margin-bottom: 0.9rem;
+  backdrop-filter: blur(6px);
+}
+
 .column-picker {
   display: grid;
   grid-template-columns: 140px 1fr;
@@ -246,7 +278,6 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 0.7rem;
-  margin-bottom: 0.85rem;
 }
 
 .meta {
@@ -288,8 +319,7 @@ h1 {
 }
 
 .table-wrap {
-  overflow-x: hidden;
-  overflow-y: visible;
+  overflow: visible;
   border: 1px solid rgba(154, 176, 209, 0.25);
   border-radius: 12px;
 }
@@ -297,7 +327,8 @@ h1 {
 table {
   --col-count: 1;
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   min-width: 0;
 }
@@ -305,6 +336,7 @@ table {
 thead th {
   position: sticky;
   top: 0;
+  z-index: 25;
   background: #1a2639;
   color: #e8f0ff;
   text-align: left;
@@ -517,6 +549,19 @@ table.super-dense tbody td {
   display: none;
 }
 
+.page.is-data-loaded {
+  padding-top: 0.6rem;
+}
+
+.page.is-data-loaded .hero,
+.page.is-data-loaded .upload-panel {
+  display: none;
+}
+
+.page.is-data-loaded .table-panel {
+  margin-top: 0;
+}
+
 @media (max-width: 700px) {
   .page {
     padding-top: 2.3rem;
@@ -527,6 +572,10 @@ table.super-dense tbody td {
   .column-picker {
     grid-template-columns: 1fr;
     gap: 0.45rem;
+  }
+
+  .table-controls {
+    padding: 0.55rem;
   }
 
   .field-label {
@@ -546,6 +595,20 @@ table.super-dense tbody td {
 
   .drop-zone {
     min-height: 160px;
+  }
+
+  .top-actions {
+    top: 0.45rem;
+    right: 0.4rem;
+  }
+
+  .upload-another-btn {
+    padding: 0.38rem 0.72rem;
+    font-size: 0.74rem;
+  }
+
+  .page.is-data-loaded {
+    padding-top: 0.45rem;
   }
 }
 
