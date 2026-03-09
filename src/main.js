@@ -615,6 +615,23 @@ function matchesFilter(cellValue, filter) {
 }
 
 function compareValues(leftValue, rightValue) {
+  const leftDateTime = parseDateTime(leftValue);
+  const rightDateTime = parseDateTime(rightValue);
+  const bothDateTimes = !Number.isNaN(leftDateTime) && !Number.isNaN(rightDateTime);
+
+  if (bothDateTimes) {
+    return leftDateTime - rightDateTime;
+  }
+
+  const leftDateLike = looksLikeDateTime(leftValue);
+  const rightDateLike = looksLikeDateTime(rightValue);
+  if (leftDateLike || rightDateLike) {
+    return String(leftValue).localeCompare(String(rightValue), undefined, {
+      numeric: true,
+      sensitivity: "base"
+    });
+  }
+
   const leftNumeric = parseNumeric(leftValue);
   const rightNumeric = parseNumeric(rightValue);
   const bothNumeric = !Number.isNaN(leftNumeric) && !Number.isNaN(rightNumeric);
@@ -627,6 +644,33 @@ function compareValues(leftValue, rightValue) {
     numeric: true,
     sensitivity: "base"
   });
+}
+
+function looksLikeDateTime(value) {
+  const raw = String(value ?? "").trim();
+  if (raw === "") {
+    return false;
+  }
+
+  const isoStylePattern =
+    /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?$/;
+  const slashStylePattern =
+    /^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}(?:[T\s]\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?$/;
+  const namedMonthPattern =
+    /^[A-Za-z]{3,}\s+\d{1,2},?\s+\d{4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APMapm]{2})?)?$/;
+
+  return isoStylePattern.test(raw) || slashStylePattern.test(raw) || namedMonthPattern.test(raw);
+}
+
+function parseDateTime(value) {
+  if (!looksLikeDateTime(value)) {
+    return Number.NaN;
+  }
+
+  const raw = String(value).trim();
+  const normalized = raw.replace(/^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2})\s+(\d)/, "$1T$2");
+  const parsed = Date.parse(normalized);
+  return Number.isNaN(parsed) ? Number.NaN : parsed;
 }
 
 function parseNumeric(value) {
