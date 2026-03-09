@@ -57,6 +57,19 @@ app.innerHTML = `
         </table>
       </div>
 
+      <div id="paginationBar" class="pagination-bar hidden" aria-label="Table pagination">
+        <label class="page-size-label" for="pageSizeSelect">Rows per page</label>
+        <select id="pageSizeSelect" class="page-size-select">
+          <option value="100">100</option>
+          <option value="250" selected>250</option>
+          <option value="500">500</option>
+          <option value="1000">1000</option>
+        </select>
+        <button id="prevPageBtn" class="page-btn" type="button">Prev</button>
+        <span id="pageInfo" class="page-info">Page 1 / 1</span>
+        <button id="nextPageBtn" class="page-btn" type="button">Next</button>
+      </div>
+
       <div id="columnModal" class="column-modal hidden" role="dialog" aria-label="Column controls">
         <div class="modal-title-row">
           <p id="modalColumnName" class="modal-title">Column</p>
@@ -119,6 +132,11 @@ const tableWrap = document.querySelector("#tableWrap");
 const dataTable = document.querySelector("#dataTable");
 const tableHead = document.querySelector("#tableHead");
 const tableBody = document.querySelector("#tableBody");
+const paginationBar = document.querySelector("#paginationBar");
+const pageSizeSelect = document.querySelector("#pageSizeSelect");
+const prevPageBtn = document.querySelector("#prevPageBtn");
+const pageInfo = document.querySelector("#pageInfo");
+const nextPageBtn = document.querySelector("#nextPageBtn");
 const columnModal = document.querySelector("#columnModal");
 const modalColumnName = document.querySelector("#modalColumnName");
 const closeColumnModalBtn = document.querySelector("#closeColumnModalBtn");
@@ -132,6 +150,7 @@ const numberFilterGroup = document.querySelector("#numberFilterGroup");
 const numberFilterInput = document.querySelector("#numberFilterInput");
 const applyFilterBtn = document.querySelector("#applyFilterBtn");
 const clearFilterBtn = document.querySelector("#clearFilterBtn");
+const DEFAULT_PAGE_SIZE = 250;
 
 const state = {
   fileName: "",
@@ -143,7 +162,16 @@ const state = {
     columnIndex: null,
     direction: null
   },
-  activeModalColumnIndex: null
+  activeModalColumnIndex: null,
+  pagination: {
+    currentPage: 1,
+    pageSize: DEFAULT_PAGE_SIZE
+  },
+  processedRowsCache: {
+    isDirty: true,
+    rows: []
+  },
+  uniqueValuesCache: new Map()
 };
 
 uploadBtn.addEventListener("click", () => fileInput.click());
@@ -163,6 +191,9 @@ filterModeSelect.addEventListener("change", updateFilterInputVisibility);
 applyFilterBtn.addEventListener("click", applyFilter);
 clearFilterBtn.addEventListener("click", clearFilter);
 exportBtn.addEventListener("click", exportCurrentViewAsCsv);
+prevPageBtn.addEventListener("click", () => changePage(-1));
+nextPageBtn.addEventListener("click", () => changePage(1));
+pageSizeSelect.addEventListener("change", onPageSizeChange);
 
 dropZone.addEventListener("dragenter", (event) => {
   event.preventDefault();
@@ -267,6 +298,9 @@ async function loadFile(file) {
       direction: null
     };
     state.activeModalColumnIndex = null;
+    resetToFirstPage();
+    markProcessedRowsDirty();
+    markUniqueValuesDirty();
     closeColumnModal();
 
     setLoadedLayout(true);
@@ -294,6 +328,7 @@ function renderVisibleTable() {
     emptyStateMessage.textContent = "No data loaded yet.";
     emptyState.classList.remove("hidden");
     tableWrap.classList.add("hidden");
+    paginationBar.classList.add("hidden");
     applyTableDensity(1);
     updateRowMeta(0);
     updateExportAvailability();
@@ -306,6 +341,7 @@ function renderVisibleTable() {
     emptyStateMessage.textContent = "No columns selected. Click a red column tag to show it again.";
     emptyState.classList.remove("hidden");
     tableWrap.classList.add("hidden");
+    paginationBar.classList.add("hidden");
     applyTableDensity(1);
     updateRowMeta(processedRows.length);
     updateExportAvailability();
@@ -313,7 +349,7 @@ function renderVisibleTable() {
   }
 
   const visibleHeaders = visibleIndexes.map((index) => state.headers[index]);
-  const visibleRows = processedRows.map((row) => visibleIndexes.map((index) => row[index] ?? ""));
+  const page = getPageRows(processedRows);
 
   tableHead.textContent = "";
   tableBody.textContent = "";
@@ -329,17 +365,18 @@ function renderVisibleTable() {
   tableHead.appendChild(headRow);
 
   const bodyFragment = document.createDocumentFragment();
-  visibleRows.forEach((row) => {
+  page.rows.forEach((row) => {
     const tr = document.createElement("tr");
-    row.forEach((cell) => {
+    visibleIndexes.forEach((columnIndex) => {
       const td = document.createElement("td");
-      td.textContent = cell;
+      td.textContent = row[columnIndex] ?? "";
       tr.appendChild(td);
     });
     bodyFragment.appendChild(tr);
   });
   tableBody.appendChild(bodyFragment);
-  updateRowMeta(processedRows.length);
+  updateRowMeta(processedRows.length, page.startIndex, page.endIndexExclusive);
+  updatePagination(processedRows.length, page.totalPages);
   updateExportAvailability();
 
   emptyState.classList.add("hidden");
@@ -357,12 +394,16 @@ function clearTable() {
     direction: null
   };
   state.activeModalColumnIndex = null;
+  resetToFirstPage();
+  markProcessedRowsDirty();
+  markUniqueValuesDirty();
   closeColumnModal();
   setLoadedLayout(false);
   renderColumnTags();
   applyTableDensity(1);
   tableHead.textContent = "";
   tableBody.textContent = "";
+  paginationBar.classList.add("hidden");
   emptyStateMessage.textContent = "No data loaded yet.";
   fileMeta.textContent = "File: -";
   updateRowMeta(0);
@@ -392,39 +433,153 @@ function updateColumnMeta() {
   colMeta.textContent = `Columns: ${state.visibleColumnIndexes.length}/${state.headers.length}`;
 }
 
-function updateRowMeta(filteredRowCount) {
+function updateRowMeta(filteredRowCount, pageStartIndex, pageEndIndexExclusive) {
   if (state.rows.length === 0) {
     rowMeta.textContent = "Rows: 0";
     return;
   }
 
-  rowMeta.textContent = `Rows: ${filteredRowCount}/${state.rows.length}`;
+  const shouldShowRange =
+    Number.isInteger(pageStartIndex) &&
+    Number.isInteger(pageEndIndexExclusive) &&
+    filteredRowCount > state.pagination.pageSize;
+
+  if (!shouldShowRange) {
+    rowMeta.textContent = `Rows: ${filteredRowCount}/${state.rows.length}`;
+    return;
+  }
+
+  rowMeta.textContent = `Rows: ${filteredRowCount}/${state.rows.length} (view ${pageStartIndex + 1}-${pageEndIndexExclusive})`;
 }
 
 function updateExportAvailability() {
   exportBtn.disabled = state.headers.length === 0 || state.visibleColumnIndexes.length === 0;
 }
 
-function getProcessedRows() {
-  if (state.rows.length === 0) {
-    return [];
+function resetToFirstPage() {
+  state.pagination.currentPage = 1;
+}
+
+function markProcessedRowsDirty() {
+  state.processedRowsCache.isDirty = true;
+}
+
+function markUniqueValuesDirty() {
+  state.uniqueValuesCache.clear();
+}
+
+function getPageRows(rows) {
+  const totalRows = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / state.pagination.pageSize));
+  state.pagination.currentPage = Math.min(Math.max(state.pagination.currentPage, 1), totalPages);
+
+  const startIndex = (state.pagination.currentPage - 1) * state.pagination.pageSize;
+  const endIndexExclusive = Math.min(startIndex + state.pagination.pageSize, totalRows);
+
+  return {
+    rows: rows.slice(startIndex, endIndexExclusive),
+    startIndex,
+    endIndexExclusive,
+    totalPages
+  };
+}
+
+function updatePagination(totalRows, totalPages) {
+  if (state.headers.length === 0 || state.visibleColumnIndexes.length === 0) {
+    paginationBar.classList.add("hidden");
+    return;
   }
 
-  const filteredRows = state.rows.filter((row) => {
-    const filterEntries = Object.entries(state.columnFilters);
-    return filterEntries.every(([columnIndex, filter]) => matchesFilter(row[Number(columnIndex)] ?? "", filter));
-  });
+  paginationBar.classList.remove("hidden");
+  pageSizeSelect.value = String(state.pagination.pageSize);
+
+  if (totalRows === 0) {
+    pageInfo.textContent = "Page 1 / 1 - No rows";
+    prevPageBtn.disabled = true;
+    nextPageBtn.disabled = true;
+    return;
+  }
+
+  pageInfo.textContent = `Page ${state.pagination.currentPage} / ${totalPages}`;
+  prevPageBtn.disabled = state.pagination.currentPage <= 1;
+  nextPageBtn.disabled = state.pagination.currentPage >= totalPages;
+}
+
+function changePage(direction) {
+  const processedRows = getProcessedRows();
+  if (processedRows.length === 0) {
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(processedRows.length / state.pagination.pageSize));
+  const nextPage = Math.min(Math.max(state.pagination.currentPage + direction, 1), totalPages);
+
+  if (nextPage === state.pagination.currentPage) {
+    return;
+  }
+
+  state.pagination.currentPage = nextPage;
+  renderVisibleTable();
+}
+
+function onPageSizeChange(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) {
+    return;
+  }
+
+  const value = Number.parseInt(target.value, 10);
+  if (!Number.isFinite(value) || value <= 0) {
+    target.value = String(state.pagination.pageSize);
+    return;
+  }
+
+  state.pagination.pageSize = value;
+  resetToFirstPage();
+  renderVisibleTable();
+}
+
+function getProcessedRows() {
+  if (!state.processedRowsCache.isDirty) {
+    return state.processedRowsCache.rows;
+  }
+
+  if (state.rows.length === 0) {
+    state.processedRowsCache = {
+      isDirty: false,
+      rows: []
+    };
+    return state.processedRowsCache.rows;
+  }
+
+  const filterEntries = Object.entries(state.columnFilters);
+  const filteredRows =
+    filterEntries.length === 0
+      ? state.rows
+      : state.rows.filter((row) =>
+          filterEntries.every(([columnIndex, filter]) => matchesFilter(row[Number(columnIndex)] ?? "", filter))
+        );
 
   if (state.sort.columnIndex === null || !state.sort.direction) {
-    return filteredRows;
+    state.processedRowsCache = {
+      isDirty: false,
+      rows: filteredRows
+    };
+    return state.processedRowsCache.rows;
   }
 
   const sortColumnIndex = state.sort.columnIndex;
   const direction = state.sort.direction;
-  return [...filteredRows].sort((leftRow, rightRow) => {
+  const sortedRows = [...filteredRows].sort((leftRow, rightRow) => {
     const comparison = compareValues(leftRow[sortColumnIndex] ?? "", rightRow[sortColumnIndex] ?? "");
     return direction === "asc" ? comparison : -comparison;
   });
+
+  state.processedRowsCache = {
+    isDirty: false,
+    rows: sortedRows
+  };
+  return state.processedRowsCache.rows;
 }
 
 function matchesFilter(cellValue, filter) {
@@ -588,9 +743,7 @@ function positionColumnModal() {
 }
 
 function populateValueOptions(columnIndex, selectedValues = []) {
-  const uniqueValues = [...new Set(state.rows.map((row) => row[columnIndex] ?? ""))].sort((left, right) =>
-    String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" })
-  );
+  const uniqueValues = getUniqueValuesForColumn(columnIndex);
   const selectedSet = new Set(selectedValues.map((value) => String(value)));
 
   valueFilterSelect.textContent = "";
@@ -602,6 +755,18 @@ function populateValueOptions(columnIndex, selectedValues = []) {
     option.selected = selectedSet.has(option.value);
     valueFilterSelect.appendChild(option);
   });
+}
+
+function getUniqueValuesForColumn(columnIndex) {
+  if (state.uniqueValuesCache.has(columnIndex)) {
+    return state.uniqueValuesCache.get(columnIndex);
+  }
+
+  const uniqueValues = [...new Set(state.rows.map((row) => row[columnIndex] ?? ""))].sort((left, right) =>
+    String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" })
+  );
+  state.uniqueValuesCache.set(columnIndex, uniqueValues);
+  return uniqueValues;
 }
 
 function updateFilterInputVisibility() {
@@ -625,6 +790,8 @@ function applySort(direction) {
     columnIndex,
     direction
   };
+  resetToFirstPage();
+  markProcessedRowsDirty();
   renderVisibleTable();
   statusText.textContent = `Sorted "${state.headers[columnIndex]}" in ${
     direction === "asc" ? "ascending" : "descending"
@@ -642,6 +809,8 @@ function clearSort() {
     columnIndex: null,
     direction: null
   };
+  resetToFirstPage();
+  markProcessedRowsDirty();
   renderVisibleTable();
   statusText.textContent = "Sort cleared.";
   closeColumnModal();
@@ -678,6 +847,8 @@ function applyFilter() {
     };
   }
 
+  resetToFirstPage();
+  markProcessedRowsDirty();
   renderVisibleTable();
   statusText.textContent = `Filter applied on "${state.headers[columnIndex]}".`;
   closeColumnModal();
@@ -690,6 +861,8 @@ function clearFilter() {
   }
 
   delete state.columnFilters[columnIndex];
+  resetToFirstPage();
+  markProcessedRowsDirty();
   renderVisibleTable();
   statusText.textContent = `Filter cleared on "${state.headers[columnIndex]}".`;
   closeColumnModal();
@@ -736,20 +909,30 @@ function renderColumnTags() {
 
 function toggleColumn(columnIndex) {
   const isVisible = state.visibleColumnIndexes.includes(columnIndex);
+  let shouldReprocessRows = false;
   if (isVisible) {
     state.visibleColumnIndexes = state.visibleColumnIndexes.filter((index) => index !== columnIndex);
-    delete state.columnFilters[columnIndex];
+    if (state.columnFilters[columnIndex]) {
+      delete state.columnFilters[columnIndex];
+      shouldReprocessRows = true;
+    }
     if (state.sort.columnIndex === columnIndex) {
       state.sort = {
         columnIndex: null,
         direction: null
       };
+      shouldReprocessRows = true;
     }
     if (state.activeModalColumnIndex === columnIndex) {
       closeColumnModal();
     }
   } else {
     state.visibleColumnIndexes = [...state.visibleColumnIndexes, columnIndex].sort((a, b) => a - b);
+  }
+
+  if (shouldReprocessRows) {
+    resetToFirstPage();
+    markProcessedRowsDirty();
   }
 
   renderColumnTags();

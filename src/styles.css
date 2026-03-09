@@ -318,6 +318,54 @@ h1 {
   padding: 0.35rem 0.7rem;
 }
 
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  padding: 0.5rem 0.1rem 0;
+}
+
+.page-size-label {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.page-size-select {
+  border: 1px solid rgba(166, 189, 222, 0.34);
+  background: rgba(10, 19, 33, 0.92);
+  color: #deebff;
+  border-radius: 8px;
+  padding: 0.28rem 0.42rem;
+  font-size: 0.76rem;
+}
+
+.page-btn {
+  border: 1px solid rgba(68, 200, 200, 0.4);
+  background: rgba(68, 200, 200, 0.14);
+  color: #d5ffff;
+  border-radius: 999px;
+  padding: 0.26rem 0.68rem;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.page-btn:hover {
+  background: rgba(68, 200, 200, 0.22);
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.page-info {
+  font-family: "IBM Plex Mono", "Menlo", monospace;
+  font-size: 0.75rem;
+  color: #b9cff1;
+}
+
 .table-wrap {
   overflow: visible;
   border: 1px solid rgba(154, 176, 209, 0.25);
@@ -586,6 +634,15 @@ table.super-dense tbody td {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.55rem;
+  }
+
+  .pagination-bar {
+    gap: 0.42rem;
+    padding-top: 0.45rem;
+  }
+
+  .page-info {
+    width: 100%;
   }
 
   .upload-panel,
