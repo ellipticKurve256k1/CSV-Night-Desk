@@ -60,8 +60,10 @@ app.innerHTML = `
       <div id="paginationBar" class="pagination-bar hidden" aria-label="Table pagination">
         <label class="page-size-label" for="pageSizeSelect">Rows per page</label>
         <select id="pageSizeSelect" class="page-size-select">
+          <option value="10" selected>10</option>
+          <option value="15">15</option>
           <option value="100">100</option>
-          <option value="250" selected>250</option>
+          <option value="250">250</option>
           <option value="500">500</option>
           <option value="1000">1000</option>
         </select>
@@ -150,7 +152,7 @@ const numberFilterGroup = document.querySelector("#numberFilterGroup");
 const numberFilterInput = document.querySelector("#numberFilterInput");
 const applyFilterBtn = document.querySelector("#applyFilterBtn");
 const clearFilterBtn = document.querySelector("#clearFilterBtn");
-const DEFAULT_PAGE_SIZE = 250;
+const DEFAULT_PAGE_SIZE = 10;
 
 const state = {
   fileName: "",
